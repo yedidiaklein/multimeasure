@@ -16,8 +16,9 @@ except ImportError:
 
 ## functions
 def senddata(name, unit, value):
+    # Home Assistant wants lowercase device classes and its own unit names (°C, lx), otherwise discovery is rejected
     config = { "uniq_id": mac + "_" + name,
-               "device_class": name,
+               "device_class": name.lower(),
                "name": name,
                "unit_of_meas": unit,
                "val_tpl": "{{ value_json }}",
@@ -64,9 +65,9 @@ def timer_callback(timer):
         light = lightdata.read()
         
         print("Sending data... T:", temperature, "H:", humidity, "L:", light)
-        senddata("Temperature", "C", str(temperature))
+        senddata("Temperature", "\u00b0C", str(temperature))
         senddata("Humidity", "%", str(humidity))
-        senddata("Illuminance", "lux", str(light))
+        senddata("Illuminance", "lx", str(light))
         senddata("Signal_strength", "dBm", str(rssi))
         senddata("Battery", "%", "100")
         
