@@ -35,7 +35,8 @@ def senddata(name, unit, value):
     try:
         mqtt_client.connect()
         topic = "homeassistant/sensor/multimeasure" + mac + "/" + name + "/config"
-        mqtt_client.publish(topic, json)
+        # send bytes: umqtt counts str length in characters, so a non-ASCII char (the ° in °C) would cut the last byte
+        mqtt_client.publish(topic, json.encode())
         topic = "multimeasure/" + mac + "/" + name
         mqtt_client.publish(topic, value)
     finally:
