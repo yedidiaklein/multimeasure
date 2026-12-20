@@ -1,4 +1,4 @@
-from machine import Pin, SoftI2C, ADC, Timer
+from machine import Pin, SoftI2C, ADC, Timer, reset
 from sht30 import SHT30 
 import time
 import ubinascii
@@ -47,7 +47,7 @@ def senddata(name, unit, value):
         del mqtt_client
  
 def timer_callback(timer):
-    global rssi, sensor, error_count, wdt
+    global rssi, sensor, error_count, wdt, last_ok
     
     # Feed the watchdog to prevent reset (if available)
     if HAS_WDT and wdt:
@@ -74,6 +74,7 @@ def timer_callback(timer):
         
         # Reset error count on success
         error_count = 0
+        last_ok = time.ticks_ms()
         
     except Exception as e:
         print("Error in timer_callback:", str(e))
@@ -95,11 +96,12 @@ def timer_callback(timer):
                 except:
                     print("Failed to recreate sensor")
         
-        # If too many errors, let watchdog reset the device
-        if error_count >= 5:
-            print("Critical: Too many errors, waiting for watchdog reset...")
-            while True:
-                time.sleep(1)  # Don't feed watchdog, let it reset
+        # Self-reset when nothing was sent for MAX_SILENCE_MS (e.g. Wi-Fi/MQTT stuck). The ESP8266 WDT cannot be
+        # given a timeout, so do not rely on it; the sensor-reset above also zeroes error_count, so count time instead.
+        if time.ticks_diff(time.ticks_ms(), last_ok) > MAX_SILENCE_MS:
+            print("No successful send for", MAX_SILENCE_MS // 60000, "min -> machine.reset()")
+            time.sleep(1)
+            reset()
     
     # Force garbage collection after each cycle
     gc.collect()
@@ -146,6 +148,8 @@ def wifi():
 
 # Initialize error counter
 error_count = 0
+MAX_SILENCE_MS = 10 * 60 * 1000   # reset the board after 10 minutes without a successful send
+last_ok = time.ticks_ms()
 
 # Initialize watchdog timer if available (timeout in milliseconds)
 # Will reset the device if not fed within 120 seconds
